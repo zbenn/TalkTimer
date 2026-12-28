@@ -28,6 +28,7 @@ namespace TalkTimer
         internal Display[] Displays=new Display[0];
         internal List<Surface> Views=new List<Surface>();
         internal readonly WpsDetector Wps=new WpsDetector();
+        readonly RunningShows powerPoint=RunningShows.ForPowerPoint();
         internal Func<List<Surface>> Scan;
         readonly Overlays overlays=new Overlays();
         readonly DispatcherTimer ticker=new DispatcherTimer(DispatcherPriority.Normal);
@@ -65,7 +66,7 @@ namespace TalkTimer
         internal Panel(string config, bool test)
         {
             path=config; testing=test; O=Options.Read(config);
-            Scan=()=>Desktop.Scan(null,Wps,Displays);
+            Scan=()=>Desktop.Scan(null,Wps,Displays,powerPoint);
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Panel.xaml"))
                 Window=(Window)XamlReader.Load(stream);
             using(var b=Art.Logo(128)) { Window.Icon=Art.Source(b);Get<Image>("Logo").Source=Window.Icon; }
@@ -466,7 +467,7 @@ namespace TalkTimer
                         Timer.Hidden ? "浮窗已暂时隐藏，计时状态保持不变。" :
                         Timer.Active ? (Timer.Linked ? (Views.Any(v=>v.Wps)?"已识别 WPS 放映，退出放映后自动重置。":"退出放映后自动重置。下一位会从设定时长开始。") : "手动计时独立运行，点击「结束」可停止。") :
                         Session.Blocked ? "本场已结束。下次放映将重新检测。" :
-                        O.Auto ? "WPS 请用全屏放映，退出放映后自动重置。" : "手动开始后，可在托盘菜单中控制计时。";
+                        O.Auto ? "支持全屏和窗口放映。放映时自动开始，退出后自动重置。" : "手动开始后，可在托盘菜单中控制计时。";
                     Txt("Foot").Text=foot;Txt("Foot").ToolTip=foot;
                 }
                 if(tray!=null) {

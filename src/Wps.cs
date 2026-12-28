@@ -1,10 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
-using System.Runtime.InteropServices;
-using System.Threading;
-using Microsoft.Win32;
 using R=System.Drawing.Rectangle;
 
 namespace TalkTimer
@@ -24,19 +20,22 @@ namespace TalkTimer
     // No window caption, document name, slide data or keystrokes are needed.
     internal sealed class WpsWindow
     {
-        internal readonly IntPtr Handle;
+        internal readonly IntPtr Handle,Root;
         internal readonly uint Pid,Style;
         internal readonly Host Owner;
         internal readonly R Area;
         internal readonly string ClassName;
         internal readonly bool Visible;
-        internal WpsWindow(IntPtr h,uint pid,Host owner,string name,uint style,R area,bool visible)
+        internal WpsWindow(IntPtr h,uint pid,Host owner,string name,uint style,R area,bool visible,IntPtr root=default(IntPtr))
         {
             Handle=h;Pid=pid;Owner=owner;ClassName=name;Style=style;Area=area;Visible=visible;
+            Root=root==IntPtr.Zero?h:root;
         }
+        internal bool Embedded {get {return Root!=Handle;}}
+        internal const string FrameClass="PP12FrameClass";
         internal static bool KnownClass(string name)
         {
-            return name=="QWidget" || name.StartsWith("Qt",StringComparison.OrdinalIgnoreCase) ||
+            return name==FrameClass || name=="QWidget" || name.StartsWith("Qt",StringComparison.OrdinalIgnoreCase) ||
                 name.StartsWith("Wpp",StringComparison.OrdinalIgnoreCase) ||
                 name.StartsWith("WPS",StringComparison.OrdinalIgnoreCase) ||
                 name.StartsWith("Kx",StringComparison.OrdinalIgnoreCase);
@@ -66,6 +65,8 @@ namespace TalkTimer
         internal string Kind
         {
             get {
+                if(Embedded) return "内嵌放映画面";
+                if(ClassName==FrameClass) return "演示编辑器";
                 if(ShowClass || ClassName=="QWidget") return ClassName;
                 if(ClassName.StartsWith("Qt",StringComparison.OrdinalIgnoreCase))
                     return ClassName.EndsWith("QWindowIcon",StringComparison.Ordinal)?"Qt…QWindowIcon":"Qt";
@@ -74,121 +75,17 @@ namespace TalkTimer
         }
     }
 
-    // Unified wps.exe can also own text documents, spreadsheets and PDFs. Only accept
-    // ambiguous fullscreen windows when the running presentation app confirms a show.
-    internal sealed class WpsEvidence
-    {
-        internal readonly int Count;  // -1 = this WPS version has no accessible running object
-        internal readonly IntPtr Handle;
-        internal WpsEvidence(int count,IntPtr handle) { Count=count; Handle=handle; }
-        internal static readonly WpsEvidence Unknown=new WpsEvidence(-1,IntPtr.Zero);
-        internal bool Confirms(IntPtr h,int possibilities)
-        {
-            if(Count<=0) return false;
-            return Handle!=IntPtr.Zero ? Handle==h : Count==1 && possibilities==1;
-        }
-    }
-
-    internal sealed class WpsRunning
-    {
-        [DllImport("oleaut32.dll",ExactSpelling=true)]
-        static extern int GetActiveObject(ref Guid clsid,IntPtr reserved,[MarshalAs(UnmanagedType.IUnknown)]out object app);
-        static object Read(object instance,string property,params object[] args)
-        {
-            return instance.GetType().InvokeMember(property,
-                BindingFlags.Public|BindingFlags.Instance|BindingFlags.GetProperty|BindingFlags.InvokeMethod,
-                null,instance,args);
-        }
-        static void Release(object value)
-        {
-            if(value!=null && Marshal.IsComObject(value)) Marshal.ReleaseComObject(value);
-        }
-        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
-        internal static WpsEvidence ReadShow(object app)
-        {
-            object windows=null, show=null;
-            try {
-                windows=Read(app,"SlideShowWindows");
-                int count=Convert.ToInt32(Read(windows,"Count"));
-                IntPtr h=IntPtr.Zero;
-                if(count==1) {
-                    try {
-                        show=Read(windows,"Item",1);
-                        long raw=Convert.ToInt64(Read(show,"HWND"));
-                        h=IntPtr.Size==4 ? new IntPtr(unchecked((int)raw)) : new IntPtr(raw);
-                        if(h!=IntPtr.Zero) {
-                            IntPtr top=GetAncestor(h,2); // GA_ROOT for a nested slideshow surface.
-                            if(top!=IntPtr.Zero) h=top;
-                        }
-                    } catch(Exception) { /* Some WPS editions expose Count but not HWND. */ }
-                }
-                return new WpsEvidence(count,h);
-            } finally { Release(show);Release(windows); }
-        }
-        static WpsEvidence Query()
-        {
-            // Read only registered CLSIDs. Never instantiate, launch, change or quit WPS.
-            foreach(string id in new[]{"KWPP.Application","WPP.Application"}) {
-                object app=null;
-                try {
-                    Guid key;
-                    using(var k=Registry.ClassesRoot.OpenSubKey(id+@"\CLSID",false)) {
-                        if(k==null || !Guid.TryParse(k.GetValue(null) as string,out key)) continue;
-                    }
-                    if(GetActiveObject(ref key,IntPtr.Zero,out app)!=0 || app==null) continue;
-                    return ReadShow(app);
-                } catch(Exception) { /* Unregistered, busy, or closed between calls. */ }
-                finally { Release(app); }
-            }
-            return WpsEvidence.Unknown;
-        }
-        readonly object gate=new object();
-        readonly Func<WpsEvidence> query;
-        long next,validUntil;
-        bool busy;
-        string signature="";
-        int epoch;
-        WpsEvidence last=WpsEvidence.Unknown;
-        internal WpsRunning():this(Query){}
-        internal WpsRunning(Func<WpsEvidence> read) { query=read; }
-
-        // Never block the WPF dispatcher on another application's COM server. Limit
-        // pending work to one call and never reuse results for a different window set.
-        internal WpsEvidence Check(string targets,long now)
-        {
-            lock(gate) {
-                if(targets!=signature) {
-                    signature=targets; epoch++;next=0;validUntil=0;last=WpsEvidence.Unknown;
-                }
-                if(targets.Length==0) return WpsEvidence.Unknown;
-                if(!busy && now>=next) {
-                    int started=epoch;
-                    busy=true;next=now+550;
-                    ThreadPool.QueueUserWorkItem(delegate {
-                        WpsEvidence answer=WpsEvidence.Unknown;
-                        try { answer=query()??WpsEvidence.Unknown; } catch(Exception) {}
-                        lock(gate) {
-                            busy=false;
-                            if(epoch==started) { last=answer;validUntil=now+1250; }
-                        }
-                    });
-                }
-                return now<validUntil ? last : WpsEvidence.Unknown;
-            }
-        }
-    }
-
     internal sealed class WpsDetector
     {
-        readonly WpsRunning running;
+        readonly RunningShows running;
         readonly Dictionary<IntPtr,uint> live=new Dictionary<IntPtr,uint>();
         string current="未发现 WPS 演示窗口",recent="",screens="";
-        internal WpsDetector():this(new WpsRunning()){}
-        internal WpsDetector(WpsRunning probe) {running=probe;}
+        internal WpsDetector():this(RunningShows.ForWps()){}
+        internal WpsDetector(RunningShows probe) {running=probe;}
         internal bool Tracked(IntPtr h) {return live.ContainsKey(h);}
         internal string Report {
             get {
-                return "讲时 1.1.0 · WPS 放映检测\r\n屏幕　"+screens+"\r\n当前　"+current+
+                return "讲时 "+typeof(WpsDetector).Assembly.GetName().Version.ToString(3)+" · WPS 放映检测\r\n屏幕　"+screens+"\r\n当前　"+current+
                     (recent.Length==0 || recent==current ? "" : "\r\n最近一次全屏或放映窗口　"+recent);
             }
         }
@@ -218,20 +115,26 @@ namespace TalkTimer
                 if(w.ClassName=="PodiumParent" || w.ClassName=="PPTFrameClass") continue;
                 string line=(w.Owner==Host.Wpp?"wpp.exe":"wps.exe")+" / "+w.Kind+" / "+
                     w.Area.Width+"×"+w.Area.Height+" / "+(full?"全屏":"非全屏")+" / "+(plain?"无框":"普通");
-                if(w.ShowClass || full && plain && w.Owner==Host.Wpp) {
+                // A PP12FrameClass editor can itself cover a monitor. It is never
+                // a show. Embedded surfaces must pass the COM check even at full size.
+                if(w.ClassName==WpsWindow.FrameClass) {
+                    if(rows.Count<6) rows.Add(line);
+                    continue;
+                }
+                if(!w.Embedded && (w.ShowClass || full && plain && w.Owner==Host.Wpp)) {
                     output.Add(new Surface(w.Handle,w.Area,false,true){Wps=true});
                     next[w.Handle]=w.Pid;
                     line+=" / 已识别";
-                } else if(full) possible.Add(w);
+                } else if(full || w.Embedded) possible.Add(w);
                 if(rows.Count<6) rows.Add(line);
-                if((full || w.ShowClass) && fullscreen.Count<4) fullscreen.Add(line);
+                if((full || w.ShowClass || w.Embedded) && fullscreen.Count<4) fullscreen.Add(line);
             }
             // Do not classify a simultaneous WPS editor from another WPP show's count.
             if(output.Count>0) possible.Clear();
-            string signature=String.Join(",",possible.Select(w=>w.Pid+"."+w.Handle).OrderBy(x=>x));
-            WpsEvidence proof=running.Check(signature,now);
+            string signature=String.Join(",",possible.Select(w=>w.Pid+"."+w.Root+"."+w.Handle).OrderBy(x=>x));
+            ShowEvidence proof=running.Check(signature,now);
             foreach(var w in possible) {
-                if(!proof.Confirms(w.Handle,possible.Count)) continue;
+                if(!proof.Confirms(w.Root,possible.Count)) continue;
                 output.Add(new Surface(w.Handle,w.Area,false,true){Wps=true});
                 next[w.Handle]=w.Pid;
             }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Threading;
 using System.Diagnostics;
@@ -40,7 +40,7 @@ namespace TalkTimer
             var b=new R(-2560,-140,2560,1440);
             var displays=new[]{new Display("DISPLAY1",a,true,true),new Display("DISPLAY2",b,false,true)};
             var options=new Options();
-            var detector=new WpsDetector(new WpsRunning(()=>WpsEvidence.Unknown));
+            var detector=new WpsDetector(new RunningShows(()=>ShowEvidence.Unknown));
             Check(Desktop.Classify("WpP.EXE")==Host.Wpp && Desktop.Classify("wPs.ExE")==Host.Wps,"WPS names");
             Check(Desktop.Classify("POWERPNT.exe")==Host.PowerPoint,"PowerPoint name");
             foreach(string s in new[]{"wpp.exe.exe","WPPHelper.exe","xwpp.exe","et.exe","wpspdf.exe","browser.exe",null})
@@ -82,29 +82,29 @@ namespace TalkTimer
 
             var fake=new FakeShowCollection();
             var host=new {SlideShowWindows=fake};
-            Check(WpsRunning.ReadShow(host).Count==0,"running app with no slide show");
+            Check(RunningShows.ReadShow(host).Count==0,"running app with no slide show");
             fake.Count=1;fake.Show=new object();
-            Check(WpsRunning.ReadShow(host).Confirms((IntPtr)31,1),"count works without handle property");
+            Check(RunningShows.ReadShow(host).Confirms((IntPtr)31,1),"count works without handle property");
             fake.Show=new {HWND=31};
-            Check(WpsRunning.ReadShow(host).Confirms((IntPtr)31,2),"read-only handle evidence");
+            Check(RunningShows.ReadShow(host).Confirms((IntPtr)31,2),"read-only handle evidence");
             var privateScreens=new Options {Output=Target.Presenter};
             var mixed=new List<Surface>{new Surface((IntPtr)11,a,true,true),new Surface((IntPtr)12,b,false,true){Wps=true}};
             Check(Routing.Resolve(privateScreens,displays,mixed,true).Count==0,"WPS show cannot enable isolated PowerPoint presenter");
             Check(!WpsWindow.Frameless(0x91000000u),"maximized Qt popup still needs evidence");
-            var proof=new WpsEvidence(1,(IntPtr)31);
+            var proof=new ShowEvidence(1,(IntPtr)31);
             Check(proof.Confirms((IntPtr)31,2) && !proof.Confirms((IntPtr)32,1),"handle match required");
-            Check(!new WpsEvidence(0,IntPtr.Zero).Confirms((IntPtr)31,1),"no show");
-            Check(!new WpsEvidence(1,IntPtr.Zero).Confirms((IntPtr)31,2),"count alone cannot identify one of two screens");
-            Check(!new WpsEvidence(2,IntPtr.Zero).Confirms((IntPtr)31,1),"multiple ambiguous shows");
-            var fallback=new WpsDetector(new WpsRunning(()=>new WpsEvidence(1,IntPtr.Zero)));
+            Check(!new ShowEvidence(0,IntPtr.Zero).Confirms((IntPtr)31,1),"no show");
+            Check(!new ShowEvidence(1,IntPtr.Zero).Confirms((IntPtr)31,2),"count alone cannot identify one of two screens");
+            Check(!new ShowEvidence(2,IntPtr.Zero).Confirms((IntPtr)31,1),"multiple ambiguous shows");
+            var fallback=new WpsDetector(new RunningShows(()=>new ShowEvidence(1,IntPtr.Zero)));
             var combined=Candidate(Host.Wps,a);
             Check(Until(()=>Detect(fallback,displays,3500,combined).Count==1),"WPS combined process with a confirmed show");
             Check(Detect(fallback,displays,3501,combined,Candidate(Host.Wps,b,hwnd:75)).Count==0,"changing targets invalidates positive evidence");
-            var two=new WpsDetector(new WpsRunning(()=>proof));
+            var two=new WpsDetector(new RunningShows(()=>proof));
             Check(Until(()=>Detect(two,displays,4000,combined,Candidate(Host.Wps,b,hwnd:65)).Count==1),"WPS exact handle with two screens");
             Check(Detect(two,displays,4100,combined,Candidate(Host.Wps,b,hwnd:65)).Single().Area==a,"correct WPS monitor");
             int calls=0;
-            var slow=new WpsRunning(delegate{
+            var slow=new RunningShows(delegate{
                 Interlocked.Increment(ref calls);
                 Thread.Sleep(170);
                 return proof;
@@ -146,6 +146,69 @@ namespace TalkTimer
                 var ppt=Fixture(classes[3],normal,IntPtr.Zero);
                 var both=Desktop.Scan(h=>h==ppt?Host.PowerPoint:mine.Contains(h)?Host.Wpp:Host.Other,detect,screens);
                 Check(both.Count==2 && both.Any(x=>x.Wps && x.Handle==popup) && both.Any(x=>!x.Wps && x.Handle==ppt),"WPP and PowerPoint paths coexist");
+            } finally {
+                foreach(var id in mine) if(IsWindow(id)) DestroyWindow(id);
+                mine.Clear();foreach(var c in classes) UnregisterClass(c,instance);
+            }
+        }
+
+        static void WpsEmbedded()
+        {
+            var screens=Desktop.Screens();
+            var frame=screens[0].Area;
+            // WPS 12.1.0.30321: wps.exe owns PP12FrameClass and wpp.exe owns
+            // MDIClient and its Qt canvas. The shell has a separate Qt window too.
+            var viewport=new R(0,80,frame.Width,frame.Height-128);
+            var expected=new R(frame.Left,frame.Top+80,viewport.Width,viewport.Height);
+            string[] classes={"PP12FrameClass","MDIClient","mdiClass","Qt5QWindowIcon","Qt6QWindowIcon"};
+            try {
+                var root=Fixture(classes[0],frame,IntPtr.Zero);
+                var client=Fixture(classes[1],viewport,root);
+                var inner=new R(0,0,viewport.Width,viewport.Height);
+                var document=Fixture(classes[2],inner,client);
+                var shell=Fixture(classes[4],viewport,root);
+                var countOnly=new ShowEvidence(1,IntPtr.Zero);
+                var detector=new WpsDetector(new RunningShows(()=>countOnly));
+                Func<IntPtr,Host> owner=h=>!mine.Contains(h)?Host.Other:h==root || h==shell?Host.Wps:Host.Wpp;
+                Func<List<Surface>> scan=()=>Desktop.Scan(owner,detector,screens);
+                Check(scan().Count==0 && detector.Report.Contains("演示编辑器"),"fullscreen editor and shell Qt child ignored");
+                var canvas=Fixture(classes[3],inner,document);
+                Check(!Desktop.Shows().Any(s=>s.Handle==canvas),"reject embedded canvas from non-WPS processes");
+                Check(Until(()=>scan().Count==1),"one confirmed embedded WPP show without COM HWND");
+                var view=scan().Single();
+                Check(view.Wps && view.Visible && !view.Presenter && view.Handle==canvas,"identify the WPP child");
+                Check(view.Area==expected && Routing.Resolve(new Options(),screens,scan(),true).Single()==expected,"exclude tabs and status bar");
+                Check(Routing.Resolve(new Options{Output=Target.Presenter},screens,scan(),true).Count==0,"no WPS presenter fallback");
+                Check(detector.Report.Contains("内嵌放映画面") && detector.Report.Contains("已匹配"),"diagnostic includes the confirmed embedded show");
+                var clock=new Session();var opt=new Options();
+                Check(clock.Update(0,scan(),opt) && clock.Timer.Linked,"embedded show starts");
+                ShowWindow(root,7);
+                var hidden=scan();
+                Check(hidden.Count==1 && !hidden[0].Visible && Routing.Resolve(opt,screens,hidden,true).Count==0,"minimize hides timer");
+                Check(!clock.Update(2000,hidden,opt) && clock.Timer.Active,"minimize retains time");
+                ShowWindow(root,4);
+                Check(Until(()=>scan().Any(v=>v.Visible)) && !clock.Update(3000,scan(),opt) &&
+                    clock.Timer.Remaining(3000)==597000,"restore preserves the countdown");
+                MoveWindow(canvas,0,0,inner.Width/2,inner.Height,true);
+                Check(scan().Count==0,"partial Qt panel cannot trigger a show");
+                MoveWindow(canvas,0,0,inner.Width,inner.Height,true);
+                detector=new WpsDetector(new RunningShows(()=>new ShowEvidence(1,root)));
+                Check(Until(()=>scan().Count==1),"match a COM root to its child canvas");
+                ShowWindow(canvas,0);
+                Check(scan().Count==0 && detector.Report.Contains("最近一次"),"ignore stale count on return to editor");
+                clock.Update(3100,scan(),opt);clock.Update(4600,scan(),opt);
+                Check(!clock.Timer.Active && !clock.Present,"exit clears the embedded show");
+                var embedded=new WpsWindow(canvas,7,Host.Wpp,classes[3],0x56000000u,frame,true,root);
+                foreach(var evidence in new[]{ShowEvidence.Unknown,new ShowEvidence(0,IntPtr.Zero),
+                    new ShowEvidence(1,shell),new ShowEvidence(2,IntPtr.Zero)}) {
+                    var probe=new RunningShows(()=>evidence);
+                    var check=new WpsDetector(probe);
+                    var signature="7."+root+"."+canvas;
+                    Check(Until(()=>Object.ReferenceEquals(probe.Check(signature,100),evidence)) &&
+                        Detect(check,screens,100,embedded).Count==0,"embedded canvas requires unambiguous confirmation");
+                }
+                var full=Candidate(Host.Wpp,frame);
+                Check(Detect(detector,screens,101,embedded,full).Single().Handle==full.Handle,"prefer native fullscreen over embedded candidates");
             } finally {
                 foreach(var id in mine) if(IsWindow(id)) DestroyWindow(id);
                 mine.Clear();foreach(var c in classes) UnregisterClass(c,instance);

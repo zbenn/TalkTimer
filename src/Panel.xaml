@@ -127,7 +127,7 @@
             <TextBlock Text="讲时" FontSize="21" FontWeight="Bold" Margin="11,0,0,0"/>
             <Border Width="1" Height="17" Background="#C7D3D7" Margin="14,0"/>
             <TextBlock Text="PPT 倒计时" FontSize="14" Foreground="#546C74"/>
-            <TextBlock Text="1.1 测试版" FontSize="12" Margin="10,1,0,0" Foreground="#536E76"/>
+            <TextBlock Text="1.1.1 测试版" FontSize="12" Margin="10,1,0,0" Foreground="#536E76"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
             <Border x:Name="StateBg" CornerRadius="13" Padding="11,4" Background="#DDF2EB">
@@ -261,7 +261,7 @@
         <Grid Grid.Row="2" Margin="25,0">
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Width="356">
             <CheckBox x:Name="Auto" Content="跟随 PowerPoint / WPS 自动计时" FontSize="14" FontWeight="SemiBold"/>
-            <TextBlock x:Name="Foot" Margin="0,7,0,0" Text="WPS 请用全屏放映，退出放映后自动重置。" FontSize="12" Foreground="{StaticResource muted}" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="Foot" Margin="0,7,0,0" Text="支持全屏和窗口放映。放映时自动开始，退出后自动重置。" FontSize="12" Foreground="{StaticResource muted}" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
           <StackPanel x:Name="Ready" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
             <Button x:Name="Manual" Content="手动开始" Height="40" MinWidth="100" Background="White" BorderBrush="#D6E1E3" Margin="0,0,10,0"/>
@@ -304,7 +304,7 @@
               <TextBlock Text="在放映中直接使用，不影响方向键、翻页笔和鼠标点击。" Foreground="{StaticResource muted}" Margin="0,7,0,15"/>
               <StackPanel x:Name="Shortcuts"/>
               <Border Style="{StaticResource sep}"/>
-              <TextBlock TextWrapping="Wrap" LineHeight="23" Text="WPS 演示请用全屏放映。仅演讲者模式需要扩展屏和 PowerPoint 演讲者视图。复制屏幕时，两边都会看到浮窗。共享单个窗口时，浮窗可能无法被捕获。"/>
+              <TextBlock TextWrapping="Wrap" LineHeight="23" Text="窗口放映和阅读视图需要演示软件确认放映状态。若未启动计时，请改用全屏放映。仅演讲者模式需要扩展屏和 PowerPoint 演讲者视图。共享单个窗口时，浮窗可能无法被捕获。"/>
               <TextBlock TextWrapping="Wrap" LineHeight="23" Margin="0,10,0,16" Text="单击系统托盘图标打开面板，右键可调整计时。手动开始也可用于其他软件，未检测到放映时默认显示在主屏。" Foreground="{StaticResource muted}"/>
               <Button x:Name="GuideClose" Content="知道了" Style="{StaticResource action}" HorizontalAlignment="Right"/>
             </StackPanel>

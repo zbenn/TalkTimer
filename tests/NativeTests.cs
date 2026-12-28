@@ -155,6 +155,59 @@ namespace TalkTimer
                 foreach(string name in modes) UnregisterClass(name,instance);
             }
         }
+        static void PowerPointReading()
+        {
+            var screens=Desktop.Screens();
+            var frame=screens[0].Area;
+            var viewport=new Rectangle(0,0,frame.Width,frame.Height-44);
+            var expected=new Rectangle(frame.Location,viewport.Size);
+            string[] classes={"PPTFrameClass","MDIClient","mdiClass","screenClass"};
+            try {
+                var root=Fixture(classes[0],frame,IntPtr.Zero);
+                var client=Fixture(classes[1],new Rectangle(0,80,frame.Width,frame.Height-124),root);
+                var slide=Fixture(classes[2],viewport,client);
+                int calls=0;
+                var countOnly=new RunningShows(delegate{Interlocked.Increment(ref calls);return new ShowEvidence(1,IntPtr.Zero);});
+                var probe=countOnly;
+                Func<IntPtr,Host> owner=h=>mine.Contains(h)?Host.PowerPoint:Host.Other;
+                Func<List<Surface>> scan=()=>Desktop.Scan(owner,null,screens,probe);
+                Check(scan().Count==0 && calls==0,"editor below ribbon is not an embedded show");
+                MoveWindow(client,0,0,viewport.Width,viewport.Height,true);
+                Check(Until(()=>scan().Any()),"single PowerPoint view confirmed by count");
+                var views=scan();
+                var view=views.Single();
+                Check(view.Handle==slide && view.Visible && !view.Wps && !view.Presenter,"PowerPoint MDI surface identity");
+                Check(view.Area==expected && Routing.Resolve(new Options(),screens,views,true).Single()==expected,"exclude status bar");
+                Check(!Desktop.Shows().Any(s=>s.Handle==slide),"reject non-Office executable");
+                Check(Routing.Resolve(new Options{Output=Target.Presenter},screens,views,true).Count==0,"keep presenter mode private");
+                var session=new Session();var opt=new Options();
+                Check(session.Update(0,views,opt) && session.Timer.Linked,"PowerPoint reading starts");
+                Check(!session.Update(2300,scan(),opt) && session.Timer.Remaining(2300)==597700,"same slide viewport keeps time");
+                MoveWindow(client,0,80,viewport.Width,viewport.Height,true);
+                Check(scan().Count==0,"same HWND in the editor invalidates previous evidence");
+                session.Update(2400,scan(),opt);
+                session.Update(3900,scan(),opt);
+                Check(!session.Timer.Active && !session.Present,"PowerPoint reading exit resets");
+                MoveWindow(client,0,0,viewport.Width,viewport.Height,true);
+                foreach(var proof in new[]{ShowEvidence.Unknown,new ShowEvidence(0,IntPtr.Zero),
+                    new ShowEvidence(1,client),new ShowEvidence(2,IntPtr.Zero)}) {
+                    probe=new RunningShows(()=>proof);
+                    string signature=root+"."+slide;
+                    Check(Until(()=>Object.ReferenceEquals(probe.Check(signature,Desktop.GetTickCount64()),proof)) &&
+                          scan().Count==0,"unconfirmed or mismatched PowerPoint view");
+                }
+                probe=countOnly;
+                var full=Fixture(classes[3],frame,IntPtr.Zero);
+                Check(scan().Single().Handle==full,"a full-screen show cannot activate the editor");
+                ShowWindow(full,0);
+                Check(Until(()=>scan().Count==1),"reading resumes after dedicated show");
+                MoveWindow(slide,0,0,viewport.Width/2,viewport.Height,true);
+                Check(scan().Count==0,"partial MDI document ignored");
+            } finally {
+                foreach(var id in mine) if(IsWindow(id)) DestroyWindow(id);
+                mine.Clear();foreach(var c in classes) UnregisterClass(c,instance);
+            }
+        }
         static void Pump(int ms)
         {
             var frame=new System.Windows.Threading.DispatcherFrame();

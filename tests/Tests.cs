@@ -222,6 +222,23 @@ namespace TalkTimer
             }
 
         }
+        static void Versions()
+        {
+            string scope=@"Local\TalkTimer.Test."+Guid.NewGuid().ToString("N");
+            int starts=0;
+            Action<EventWaitHandle> unexpected=s=>{throw new Exception("duplicate timer");};
+            using(var legacy=new Mutex(true,scope+".1"))
+            using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,scope+".Activate")) {
+                Check(!Program.RunOrActivate(scope,"1.1.1",unexpected),"detect unversioned legacy tray instance");
+                Check(signal.WaitOne(0),"reveal legacy panel without closing it");
+            }
+            Check(Program.RunOrActivate(scope,"1.1.1",signal=>{
+                starts++;
+                Check(Program.RunOrActivate(scope,"1.1.1",unexpected) && signal.WaitOne(0),"same version reveals existing instance");
+                Check(!Program.RunOrActivate(scope,"1.1.2",unexpected) && signal.WaitOne(0),"different version requires explicit switch");
+            }) && starts==1,"retry launches after legacy exit");
+            Check(Program.RunOrActivate(scope,"1.1.2",s=>starts++) && starts==2,"marker released after exit");
+        }
         [STAThread]
         static int Main()
         {
@@ -230,8 +247,11 @@ namespace TalkTimer
                 Group("Timing and thresholds",Timing);Group("Show lifecycle",Sessions);
                 Group("Monitor selection and privacy",Routes);Group("Coordinates",Geometry);
                 Group("Settings",Settings);Group("Native popup and slide-window fixtures",Native);
+                Group("Single instance and version switch",Versions);
+                Group("PowerPoint windowed shows and Reading View",PowerPointReading);
                 Group("WPS selection and ambiguous windows",WpsRules);
                 Group("WPS native windows",WpsNative);
+                Group("WPS windowed shows and Reading View",WpsEmbedded);
                 Group("Layered window stress",Endurance);
                 var app=new Application();app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
                 Group("WPF control panel",Interface);

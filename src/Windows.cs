@@ -16,6 +16,7 @@ namespace TalkTimer
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Rect r);
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Point p);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Rect r);
@@ -154,21 +155,76 @@ namespace TalkTimer
             result.Add(new Surface(h,area,presenter,OnDesktop(root) && area.Width>=100 && area.Height>=55));
         }
         [ThreadStatic] static WpsDetector snapshot;
+        [ThreadStatic] static RunningShows pptSnapshot;
         public static List<Surface> Shows()
         {
             if(snapshot==null) snapshot=new WpsDetector();
-            return Scan(null,snapshot,Screens());
+            if(pptSnapshot==null) pptSnapshot=RunningShows.ForPowerPoint();
+            return Scan(null,snapshot,Screens(),pptSnapshot);
         }
         // Existing PowerPoint fixtures use an explicit process predicate.
         internal static List<Surface> Scan(Func<IntPtr,bool> isSlideProcess)
         {
             return Scan(h=>isSlideProcess(h)?Host.PowerPoint:Host.Other,null,new Display[0]);
         }
+        static Host WindowOwner(IntPtr h,Func<IntPtr,Host> testOwner,Dictionary<uint,Host> owners,out uint pid)
+        {
+            if(GetWindowThreadProcessId(h,out pid)==0 || pid==0) return Host.Other;
+            if(testOwner!=null) return testOwner(h);
+            Host host;
+            if(!owners.TryGetValue(pid,out host)) owners[pid]=host=ProgramFor(pid);
+            return host;
+        }
+
+        // WPS 12 embeds windowed shows and Reading View inside the tabbed editor.
+        // Only the WPP canvas fills its MDI client; the wps.exe shell also has Qt
+        // children. Keep the child HWND for positioning and the root for COM matching.
+        static WpsWindow EmbeddedWps(IntPtr root,bool visible,Func<IntPtr,Host> testOwner,Dictionary<uint,Host> owners)
+        {
+            var clients=new List<WpsWindow>();
+            var canvases=new List<WpsWindow>();
+            EnumChildWindows(root,delegate(IntPtr child,IntPtr unused) {
+                if(!IsWindowVisible(child)) return true;
+                string name=WindowClass(child);
+                bool mdi=name=="MDIClient";
+                if(!mdi && name!="QWidget" && !(name.StartsWith("Qt",StringComparison.Ordinal) &&
+                    name.EndsWith("QWindowIcon",StringComparison.Ordinal))) return true;
+                uint pid;
+                if(WindowOwner(child,testOwner,owners,out pid)!=Host.Wpp) return true;
+                var area=ClientArea(child);
+                if(visible && (area.Width<200 || area.Height<100)) return true;
+                (mdi?clients:canvases).Add(new WpsWindow(child,pid,Host.Wpp,name,WindowStyle(child,-16),area,visible,root));
+                return true;
+            },IntPtr.Zero);
+            return canvases.FirstOrDefault(w=>clients.Any(m=>m.Pid==w.Pid && m.Area==w.Area));
+        }
+        // Current PowerPoint builds also use a ribbonless MDI document for Reading
+        // View and windowed shows. A matching layout alone is never proof of a show.
+        static void PowerPointFrame(IntPtr root,uint pid,List<Surface> result,Dictionary<IntPtr,Surface> reading)
+        {
+            var frame=ClientArea(root);
+            EnumChildWindows(root,delegate(IntPtr child,IntPtr unused) {
+                if(!IsWindowVisible(child)) return true;
+                string name=WindowClass(child);
+                if(name=="screenClass") Observe(result,child,root,false);
+                if(reading==null || name!="mdiClass") return true;
+                uint owner;
+                GetWindowThreadProcessId(child,out owner);
+                if(owner!=pid) return true;
+                var area=ClientArea(child);
+                if(area.Width<200 || area.Height<100 || area.Location!=frame.Location || area.Width!=frame.Width) return true;
+                IntPtr client=GetParent(child);
+                if(WindowClass(client)=="MDIClient" && ClientArea(client)==area)
+                    reading[root]=new Surface(child,area,false,OnDesktop(root));
+                return true;
+            },IntPtr.Zero);
+        }
         [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern uint WindowStyle(IntPtr h,int index);
-        internal static List<Surface> Scan(Func<IntPtr,Host> testOwner,WpsDetector detector,Display[] displays)
+        internal static List<Surface> Scan(Func<IntPtr,Host> testOwner,WpsDetector detector,Display[] displays,RunningShows powerPoint=null)
         {
             var result=new List<Surface>();
             var candidates=new List<WpsWindow>();
+            var reading=powerPoint==null?null:new Dictionary<IntPtr,Surface>();
             var owners=new Dictionary<uint,Host>();
             EnumWindows(delegate(IntPtr h,IntPtr p) {
                 if(!IsWindowVisible(h)) return true;
@@ -184,25 +240,34 @@ namespace TalkTimer
                     if(!WpsWindow.FullScreen(area,displays) && !detector.Tracked(h)) return true;
                 }
                 uint pid;
-                if(GetWindowThreadProcessId(h,out pid)==0 || pid==0) return true;
-                Host host;
-                if(testOwner!=null) host=testOwner(h);
-                else if(!owners.TryGetValue(pid,out host)) owners[pid]=host=ProgramFor(pid);
+                Host host=WindowOwner(h,testOwner,owners,out pid);
                 if(host==Host.PowerPoint && ppt) {
-                    if(c=="PPTFrameClass") {
-                        EnumChildWindows(h,delegate(IntPtr child,IntPtr unused) {
-                            if(IsWindowVisible(child) && WindowClass(child)=="screenClass")
-                                Observe(result,child,h,false);
-                            return true;
-                        },IntPtr.Zero);
-                    } else Observe(result,h,h,c=="PodiumParent");
+                    if(c=="PPTFrameClass") PowerPointFrame(h,pid,result,reading);
+                    else Observe(result,h,h,c=="PodiumParent");
                 } else if(detector!=null && (host==Host.Wpp || host==Host.Wps)) {
+                    bool visible=OnDesktop(h);
+                    if(c==WpsWindow.FrameClass) {
+                        var embedded=EmbeddedWps(h,visible,testOwner,owners);
+                        if(embedded!=null) {
+                            candidates.Add(embedded);
+                            return true;
+                        }
+                    }
                     if(area.IsEmpty) area=ClientArea(h);
-                    candidates.Add(new WpsWindow(h,pid,host,c,style,area,OnDesktop(h)));
+                    candidates.Add(new WpsWindow(h,pid,host,c,style,area,visible));
                 }
                 return true;
             },IntPtr.Zero);
-            if(detector!=null) result.AddRange(detector.Resolve(candidates,displays,GetTickCount64()));
+            long now=GetTickCount64();
+            if(powerPoint!=null) {
+                // A separate slideshow can account for the entire COM count.
+                if(result.Any(s=>!s.Presenter)) reading.Clear();
+                string signature=String.Join(",",reading.Select(p=>p.Key+"."+p.Value.Handle).OrderBy(x=>x));
+                var evidence=powerPoint.Check(signature,now);
+                foreach(var p in reading)
+                    if(evidence.Confirms(p.Key,reading.Count)) result.Add(p.Value);
+            }
+            if(detector!=null) result.AddRange(detector.Resolve(candidates,displays,now));
             return result;
         }
     }
