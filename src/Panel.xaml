@@ -127,7 +127,7 @@
             <TextBlock Text="讲时" FontSize="21" FontWeight="Bold" Margin="11,0,0,0"/>
             <Border Width="1" Height="17" Background="#C7D3D7" Margin="14,0"/>
             <TextBlock Text="PPT 倒计时" FontSize="14" Foreground="#546C74"/>
-            <TextBlock Text="1.1.1 测试版" FontSize="12" Margin="10,1,0,0" Foreground="#536E76"/>
+            <TextBlock Text="1.1.2 测试版" FontSize="12" Margin="10,1,0,0" Foreground="#536E76"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
             <Border x:Name="StateBg" CornerRadius="13" Padding="11,4" Background="#DDF2EB">

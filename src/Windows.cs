@@ -17,6 +17,7 @@ namespace TalkTimer
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+        [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string className,string windowName);
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Rect r);
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Point p);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Rect r);
@@ -198,9 +199,28 @@ namespace TalkTimer
             },IntPtr.Zero);
             return canvases.FirstOrDefault(w=>clients.Any(m=>m.Pid==w.Pid && m.Area==w.Area));
         }
-        // Current PowerPoint builds also use a ribbonless MDI document for Reading
-        // View and windowed shows. A matching layout alone is never proof of a show.
-        static void PowerPointFrame(IntPtr root,uint pid,List<Surface> result,Dictionary<IntPtr,Surface> reading)
+        // Protected View hosts another PowerPoint frame inside the Office previewer.
+        // The outer application's SlideShowWindows.Count stays zero in Reading View.
+        // Check the whole visible viewport chain, without asking for document access.
+        static readonly string[] protectedViewport={
+            "OPH Previewer Parent Window","OPH Previewer Window","PPTFrameClass","MDIClient","mdiClass"
+        };
+        static bool ProtectedReading(IntPtr document,R area,Func<IntPtr,Host> testOwner,Dictionary<uint,Host> owners)
+        {
+            IntPtr current=document;
+            foreach(string name in protectedViewport) {
+                current=FindWindowEx(current,IntPtr.Zero,name,null);
+                if(current==IntPtr.Zero || !IsWindowVisible(current) || ClientArea(current)!=area) return false;
+                if(name=="PPTFrameClass") {
+                    uint pid;
+                    if(WindowOwner(current,testOwner,owners,out pid)!=Host.PowerPoint) return false;
+                }
+            }
+            return true;
+        }
+        // A regular ribbonless MDI document still needs confirmation from PowerPoint.
+        static void PowerPointFrame(IntPtr root,uint pid,List<Surface> result,Dictionary<IntPtr,Surface> reading,
+            Func<IntPtr,Host> testOwner,Dictionary<uint,Host> owners)
         {
             var frame=ClientArea(root);
             EnumChildWindows(root,delegate(IntPtr child,IntPtr unused) {
@@ -214,8 +234,11 @@ namespace TalkTimer
                 var area=ClientArea(child);
                 if(area.Width<200 || area.Height<100 || area.Location!=frame.Location || area.Width!=frame.Width) return true;
                 IntPtr client=GetParent(child);
-                if(WindowClass(client)=="MDIClient" && ClientArea(client)==area)
-                    reading[root]=new Surface(child,area,false,OnDesktop(root));
+                if(WindowClass(client)!="MDIClient" || ClientArea(client)!=area) return true;
+                var view=new Surface(child,area,false,OnDesktop(root));
+                if(GetParent(client)==root && area.Height<frame.Height && ProtectedReading(child,area,testOwner,owners))
+                    result.Add(view);
+                else reading[root]=view;
                 return true;
             },IntPtr.Zero);
         }
@@ -229,7 +252,8 @@ namespace TalkTimer
             EnumWindows(delegate(IntPtr h,IntPtr p) {
                 if(!IsWindowVisible(h)) return true;
                 string c=WindowClass(h);
-                bool ppt=c=="screenClass" || c=="PodiumParent" || c=="PPTFrameClass";
+                bool protectedScreen=c=="protectedViewScreenClass";
+                bool ppt=c=="screenClass" || protectedScreen || c=="PodiumParent" || c=="PPTFrameClass";
                 bool wpsClass=detector!=null && WpsWindow.KnownClass(c);
                 uint style=WindowStyle(h,-16);
                 R area=R.Empty;
@@ -242,8 +266,13 @@ namespace TalkTimer
                 uint pid;
                 Host host=WindowOwner(h,testOwner,owners,out pid);
                 if(host==Host.PowerPoint && ppt) {
-                    if(c=="PPTFrameClass") PowerPointFrame(h,pid,result,reading);
-                    else Observe(result,h,h,c=="PodiumParent");
+                    if(c=="PPTFrameClass" || protectedScreen) {
+                        // Protected View reparents the original screenClass into a new
+                        // host during startup. Keep its HWND so the clock does not reset.
+                        int before=result.Count;
+                        PowerPointFrame(h,pid,result,protectedScreen?null:reading,testOwner,owners);
+                        if(protectedScreen && result.Count==before) Observe(result,h,h,false);
+                    } else Observe(result,h,h,c=="PodiumParent");
                 } else if(detector!=null && (host==Host.Wpp || host==Host.Wps)) {
                     bool visible=OnDesktop(h);
                     if(c==WpsWindow.FrameClass) {

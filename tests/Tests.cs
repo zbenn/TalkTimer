@@ -249,6 +249,7 @@ namespace TalkTimer
                 Group("Settings",Settings);Group("Native popup and slide-window fixtures",Native);
                 Group("Single instance and version switch",Versions);
                 Group("PowerPoint windowed shows and Reading View",PowerPointReading);
+                Group("PowerPoint Protected View",PowerPointProtectedView);
                 Group("WPS selection and ambiguous windows",WpsRules);
                 Group("WPS native windows",WpsNative);
                 Group("WPS windowed shows and Reading View",WpsEmbedded);

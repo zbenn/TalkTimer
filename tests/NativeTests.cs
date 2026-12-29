@@ -34,6 +34,7 @@ namespace TalkTimer
         [DllImport("user32")] static extern bool DestroyWindow(IntPtr h);
         [DllImport("user32")] static extern bool ShowWindow(IntPtr h,int command);
         [DllImport("user32")] static extern bool MoveWindow(IntPtr h,int x,int y,int w,int height,bool repaint);
+        [DllImport("user32")] static extern IntPtr SetParent(IntPtr child,IntPtr parent);
         [DllImport("user32")] static extern bool IsWindow(IntPtr h);
         [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32")] static extern IntPtr GetActiveWindow();
@@ -56,6 +57,10 @@ namespace TalkTimer
         {
             var c=new Wc {Name=cls,Proc=proc,Instance=instance};
             if(RegisterClass(ref c)==0) throw new Win32Exception();
+            return CreateFixture(cls,r,parent);
+        }
+        static IntPtr CreateFixture(string cls,Rectangle r,IntPtr parent)
+        {
             var h=CreateWindowEx(0x80,cls,"TalkTimer local fixture",parent==IntPtr.Zero?0x80000000u:0x40000000u,
                 r.X,r.Y,r.Width,r.Height,parent,IntPtr.Zero,instance,IntPtr.Zero);
             if(h==IntPtr.Zero) throw new Win32Exception();
@@ -203,6 +208,72 @@ namespace TalkTimer
                 Check(Until(()=>scan().Count==1),"reading resumes after dedicated show");
                 MoveWindow(slide,0,0,viewport.Width/2,viewport.Height,true);
                 Check(scan().Count==0,"partial MDI document ignored");
+            } finally {
+                foreach(var id in mine) if(IsWindow(id)) DestroyWindow(id);
+                mine.Clear();foreach(var c in classes) UnregisterClass(c,instance);
+            }
+        }
+        static void PowerPointProtectedView()
+        {
+            var screens=Desktop.Screens();var frame=screens[0].Area;
+            var options=new Options();var session=new Session();
+            string[] classes={"screenClass","protectedViewScreenClass","PPTFrameClass","MDIClient","mdiClass",
+                "OPH Previewer Parent Window","OPH Previewer Window"};
+            var zero=new RunningShows(()=>new ShowEvidence(0,IntPtr.Zero));
+            IntPtr unrelated=IntPtr.Zero;
+            Func<IntPtr,Host> owner=h=>mine.Contains(h) && h!=unrelated?Host.PowerPoint:Host.Other;
+            Func<List<Surface>> scan=()=>Desktop.Scan(owner,null,screens,zero);
+            try {
+                // In a protected F5 show the top-level slide becomes a child of a new host.
+                var slide=Fixture(classes[0],frame,IntPtr.Zero);
+                Check(session.Update(0,scan(),options),"F5 starts before the protected host appears");
+                var host=Fixture(classes[1],frame,IntPtr.Zero);
+                Check(Routing.Resolve(options,screens,scan(),true).Count==1,"no duplicate badge during handoff");
+                SetParent(slide,host);
+                MoveWindow(slide,0,0,frame.Width,frame.Height,true);
+                var view=scan().Single();
+                Check(view.Handle==slide && view.Visible && !view.Wps && !view.Presenter,"retain the original protected slide");
+                Check(!session.Update(2000,scan(),options) && session.Timer.Remaining(2000)==598000,"no reset when reparented");
+                Check(!Desktop.Shows().Any(v=>mine.Contains(v.Handle)),"wrong process rejected");
+                ShowWindow(slide,0);
+                Check(scan().Single().Handle==host,"protected host also works without a visible child");
+                Check(Routing.Resolve(new Options{Output=Target.Presenter},screens,scan(),true).Count==0,"no private fallback");
+                unrelated=host;
+                Check(scan().Count==0,"class alone cannot identify PowerPoint");
+                unrelated=IntPtr.Zero;
+                ShowWindow(host,7);
+                Check(!scan().Single().Visible,"minimized protected host hides the timer");
+                ShowWindow(host,0);
+                session.Update(2500,scan(),options);session.Update(3900,scan(),options);
+                Check(!session.Timer.Active && !session.Present,"Esc ends protected F5 show");
+
+                var area=new Rectangle(0,0,frame.Width,frame.Height-44);
+                var root=Fixture(classes[2],frame,IntPtr.Zero);
+                var client=Fixture(classes[3],area,root);
+                var document=Fixture(classes[4],area,client);
+                var parent=Fixture(classes[5],area,document);
+                var preview=Fixture(classes[6],area,parent);
+                var inner=CreateFixture(classes[2],area,preview);
+                var innerClient=CreateFixture(classes[3],area,inner);
+                Check(scan().Count==0,"incomplete preview is not a reading show");
+                var canvas=CreateFixture(classes[4],area,innerClient);
+                var read=scan().Single();
+                Check(read.Handle==document && read.Area==new Rectangle(frame.Location,area.Size),"protected reading without COM count");
+                Check(session.Update(5000,scan(),options),"protected reading starts");
+                unrelated=inner;
+                Check(scan().Count==0,"foreign preview frame rejected");
+                unrelated=IntPtr.Zero;
+                MoveWindow(canvas,0,0,area.Width/2,area.Height,true);
+                Check(scan().Count==0,"partial preview canvas rejected");
+                MoveWindow(canvas,0,0,area.Width,area.Height,true);
+                ShowWindow(preview,0);
+                Check(scan().Count==0,"hidden preview rejected");
+                ShowWindow(preview,4);
+                Check(!session.Update(6500,scan(),options) && session.Timer.Remaining(6500)==598500,"reading continues");
+                MoveWindow(client,0,80,area.Width,area.Height,true);
+                Check(scan().Count==0,"protected editor with ribbon is not a show");
+                session.Update(7100,scan(),options);session.Update(8500,scan(),options);
+                Check(!session.Timer.Active && !session.Present,"protected reading exits");
             } finally {
                 foreach(var id in mine) if(IsWindow(id)) DestroyWindow(id);
                 mine.Clear();foreach(var c in classes) UnregisterClass(c,instance);
