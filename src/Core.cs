@@ -17,6 +17,8 @@ namespace TalkTimer
     {
         public int Duration = 600, Alert = 60, Urgent = 15;
         public bool Overtime = true, Auto = true, Keys = true;
+        [System.ComponentModel.DefaultValue(false)]
+        public bool English;
         public Target Output = Target.Slide;
         public string Device = "";
         public double X = 1, Y = 0;
@@ -174,8 +176,12 @@ namespace TalkTimer
         public bool Mirrored {get;set;}
         public Display(string name, R area, bool primary, bool independent)
         { Name=name; Area=area; Primary=primary; Independent=independent; }
-        public string Title {get { return "屏幕 " + Name.Substring(Name.LastIndexOf('Y')+1) +
-            "    "+Area.Width+" × "+Area.Height+(Primary?"  ·  主屏":""); } }
+        public string Title {get {return Label(UiText.Chinese);} }
+        internal string Label(UiText text)
+        {
+            return text.Screen+Name.Substring(Name.LastIndexOf('Y')+1)+
+                "    "+Area.Width+" × "+Area.Height+(Primary?"  ·  "+text.Primary:"");
+        }
     }
     public sealed class Surface
     {

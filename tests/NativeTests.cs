@@ -40,6 +40,7 @@ namespace TalkTimer
         [DllImport("user32")] static extern IntPtr GetActiveWindow();
         [DllImport("user32")] static extern IntPtr SetActiveWindow(IntPtr h);
         [DllImport("user32")] static extern IntPtr WindowFromPoint(Point p);
+        [DllImport("user32")] static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int w,int h,uint flags);
         [DllImport("user32")] static extern int GetWindowLong(IntPtr h,int index);
         [DllImport("user32")] static extern IntPtr SendMessage(IntPtr h,int m,IntPtr w,IntPtr l);
         [DllImport("user32")] static extern int GetGuiResources(IntPtr h, int kind);
@@ -121,6 +122,12 @@ namespace TalkTimer
                     badgeId=badge.Handle;
                     var rd=sess.Timer.Read(6600,opt);
                     var pos=Routing.Place(frame,opt,rd.Text);
+                    var hitPoint=new Point(pos.X+pos.Width/2,pos.Y+pos.Height/2);
+                    // A separate window may already cover the test point on a busy desktop.
+                    // Check the real hit target on both sides of showing the badge.
+                    if(WindowFromPoint(hitPoint)!=slide)
+                        SetWindowPos(slide,(IntPtr)(-1),0,0,0,0,0x0013); // no move, resize or activation
+                    Check(WindowFromPoint(hitPoint)==slide,"fixture reachable before overlay");
                     badge.Put(pos,rd,opt,6600);
                     Check(IsWindowVisible(badgeId) && Position(badgeId)==pos,"native overlay position");
                     int styles=GetWindowLong(badgeId,-20);
@@ -129,7 +136,7 @@ namespace TalkTimer
                     Check(GetActiveWindow()==active && fg==Desktop.GetForegroundWindow(),"no focus change");
                     Check(SendMessage(badgeId,0x84,IntPtr.Zero,IntPtr.Zero)==(IntPtr)(-1),"transparent hit test");
                     Check(SendMessage(badgeId,0x21,IntPtr.Zero,IntPtr.Zero)==(IntPtr)3,"no mouse activation");
-                    var target=WindowFromPoint(new Point(pos.X+pos.Width/2,pos.Y+pos.Height/2));
+                    var target=WindowFromPoint(hitPoint);
                     Check(target==slide,"native hit test goes to slide under badge");
                     Console.WriteLine("  hit target is underlying fixture="+(target==slide)+"; foreground preserved; active-window sample="+(active!=IntPtr.Zero));
                     for(int k=0;k<2;k++) foreach(var d in screens) for(int i=0;i<9;i++) {

@@ -75,9 +75,12 @@ namespace TalkTimer
             session.Update(1400,Detect(detector,displays,1400),options);
             session.Update(2800,Detect(detector,displays,2800),options);
             Check(!session.Timer.Active && !session.Present,"Esc resets WPS");
+            Check(detector.ReportFor(UiText.English).Contains("Last full-screen") &&
+                !detector.ReportFor(UiText.English).Contains("屏幕"),"translate the same recent show after exit");
             Check(detector.Report.Contains("最近一次") && detector.Report.Contains("wpp.exe"),"recent result after Esc");
             var anon=new WpsDetector();
             Detect(anon,displays,0,Candidate(Host.Wpp,b,"Qt_private_document_name"));
+            Check(!anon.ReportFor(UiText.English).Contains("private_document"),"English report remains anonymous");
             Check(!anon.Report.Contains("private_document") && !anon.Report.Contains("PID"),"report excludes untrusted window strings and PID");
 
             var fake=new FakeShowCollection();
@@ -233,6 +236,12 @@ namespace TalkTimer
                     Check(p.Get<TextBlock>("ScanStatus").Text.Contains("已检测到 WPS"),"screen detection knows WPS");
                     Check(p.Get<Button>("CopyWps").IsVisible && p.Wps.Report.Contains("已识别"),"WPS diagnostics");
                     Press(p,"ScanClose");var t=p.Session.Timer;
+                    long before=t.Remaining(Desktop.GetTickCount64());
+                    Press(p,"LanguageSwitch");Press(p,"Inspect");
+                    Check(p.Get<TextBlock>("ScanStatus").Text.Contains("WPS slide show detected") &&
+                        p.Wps.ReportFor(UiText.English).Contains("Detected"),"live WPS diagnostic translation");
+                    Check(t.Active && t.Linked && t.Remaining(Desktop.GetTickCount64())<=before,"switch keeps linked show");
+                    Press(p,"ScanClose");Press(p,"LanguageSwitch");
                     long first=t.Remaining(Desktop.GetTickCount64());
                     Pump(170);p.Poll();
                     Check(t.Remaining(Desktop.GetTickCount64())<first,"continuous countdown");

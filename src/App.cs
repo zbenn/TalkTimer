@@ -9,8 +9,8 @@ using System.Windows.Threading;
 [assembly:AssemblyTitle("讲时 · PPT 倒计时")]
 [assembly:AssemblyDescription("适用于 Windows 桌面版 PowerPoint 和 WPS 演示的演讲倒计时")]
 [assembly:AssemblyProduct("讲时 TalkTimer")]
-[assembly:AssemblyVersion("1.1.2.0")]
-[assembly:AssemblyFileVersion("1.1.2.0")]
+[assembly:AssemblyVersion("1.1.3.0")]
+[assembly:AssemblyFileVersion("1.1.3.0")]
 [assembly:TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace TalkTimer
@@ -38,11 +38,13 @@ namespace TalkTimer
             }
         }
 
+        static readonly string ConfigPath=Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TalkTimer","preferences.xml");
+
         static void Run(EventWaitHandle signal)
         {
             var app=new Application();
-            string root=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            using(var panel=new Panel(Path.Combine(root,"TalkTimer","preferences.xml"),false)) {
+            using(var panel=new Panel(ConfigPath,false)) {
                 app.MainWindow=panel.Window;
                 app.ShutdownMode=ShutdownMode.OnMainWindowClose;
                 var callback=ThreadPool.RegisterWaitForSingleObject(signal,delegate {
@@ -60,15 +62,15 @@ namespace TalkTimer
                 string version=typeof(Program).Assembly.GetName().Version.ToString(3);
                 while(!RunOrActivate(@"Local\TalkTimer.F5F0FAE3",version,Run)) {
                     // Release our handles before retrying so the other instance can exit.
-                    if(MessageBox.Show("另一个版本的讲时正在运行。\n\n"+
-                        "要切换到 "+version+"，请先点原面板右上角的 × 退出，再点「确定」。\n"+
-                        "若正在计时，请点「取消」保留原来的计时。",
-                        "讲时 "+version+" · 版本切换",MessageBoxButton.OKCancel,MessageBoxImage.Information)
+                    var text=UiText.For(Options.Read(ConfigPath).English);
+                    if(MessageBox.Show(String.Format(text.SwitchVersion,version),
+                        String.Format(text.SwitchTitle,version),MessageBoxButton.OKCancel,MessageBoxImage.Information)
                         !=MessageBoxResult.OK) return;
                 }
             } catch(Exception ex) {
-                MessageBox.Show("讲时无法继续运行。请重新打开应用。\n"+ex.GetBaseException().Message,
-                    "讲时 · PPT 倒计时",MessageBoxButton.OK,MessageBoxImage.Warning);
+                var text=UiText.For(Options.Read(ConfigPath).English);
+                MessageBox.Show(text.StartupFailed+"\n"+ex.GetBaseException().Message,
+                    text.WindowTitle,MessageBoxButton.OK,MessageBoxImage.Warning);
             }
         }
     }

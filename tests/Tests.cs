@@ -222,6 +222,112 @@ namespace TalkTimer
             }
 
         }
+        static double Gap(FrameworkElement left,FrameworkElement right)
+        {
+            return -left.TranslatePoint(new Point(left.ActualWidth,0),right).X;
+        }
+        static void LanguageSwitch()
+        {
+            string path=Path.GetFullPath("work/locale-"+Guid.NewGuid().ToString("N")+".xml");
+            try {
+                // A configuration written before 1.1.3 has no language element.
+                File.WriteAllText(path,"<Options><Duration>600</Duration><Keys>false</Keys></Options>");
+                using(var p=new Panel(path,true)) {
+                    p.Scan=()=>new List<Surface>();
+                    p.Window.Show();p.Poll();
+                    var button=p.Get<Button>("LanguageSwitch");
+                    var timer=p.Session.Timer;
+                    Check(!p.O.English && p.Window.Title.Contains("讲时") && button.IsVisible,"old preferences default to Chinese");
+                    Check(System.Windows.Automation.AutomationProperties.GetName(button)=="English","discoverable English button");
+                    Press(p,"LanguageSwitch");Capture(p,"idle-en");
+                    Check(p.O.English && p.Window.Title=="TalkTimer · Slide Timer","live English window title");
+                    Check(Gap(p.Get<TextBlock>("VersionLabel"),p.Get<Border>("StateBg"))>=8,"English title fits");
+                    Check(Gap(p.Get<Border>("StateBg"),button)>=5 && Gap(button,p.Get<Button>("Help"))>=2,"language button fits");
+                    Check(System.Windows.Automation.AutomationProperties.GetName(button)=="中文","discoverable Chinese button");
+                    Check(p.Get<TextBlock>("State").Text==UiText.English.Waiting && !timer.Active,"idle stays idle");
+                    Check(p.Get<CheckBox>("Auto").Content.ToString().Contains("Auto-start"),"English auto switch");
+                    Check(p.Get<TextBox>("Minutes").ToolTip.ToString().StartsWith("Minutes"),"localized field hint");
+                    var presets=p.Get<UniformGrid>("Presets");
+                    Check(presets.Children.Count==6 && ((Button)presets.Children[3]).Content.ToString()=="10 min","English presets");
+                    var anchors=p.Get<UniformGrid>("Anchors");
+                    Check(((Button)anchors.Children[2]).ToolTip.ToString()=="Top right","English position hints");
+                    Press(p,"Help");Capture(p,"guide-en");
+                    Check(p.Get<Button>("GuideClose").Content.ToString()=="Got it","English guide");
+                    Check(((TextBlock)((Grid)p.Get<StackPanel>("Shortcuts").Children[0]).Children[0]).Text.Contains("Resume"),"English shortcuts");
+                    Press(p,"GuideClose");
+                    Press(p,"Inspect");Capture(p,"diagnosis-en");
+                    Check(p.Get<TextBlock>("ScanStatus").Text.StartsWith("No slide show") &&
+                        p.Get<Button>("CopyWps").Content.ToString()=="Copy WPS report","English diagnostics");
+                    Press(p,"ScanClose");
+                    p.Choose(Target.Device,p.Displays[0].Name);
+                    Check(p.Get<TextBlock>("OutputLabel").Text.StartsWith("Display "),"display localized");
+                    foreach(Target target in new[]{Target.Slide,Target.Presenter,Target.Both,Target.All}) {
+                        p.Choose(target,"");
+                        var label=p.Get<TextBlock>("OutputLabel");
+                        p.Window.UpdateLayout();
+                        var measure=new TextBlock {Text=label.Text, FontSize=label.FontSize, FontFamily=label.FontFamily};
+                        measure.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+                        Check(label.Text==UiText.English.Modes[(int)target] && measure.DesiredSize.Width<=label.ActualWidth,
+                            "English output label fits "+target);
+                    }
+                    p.Choose(Target.Device,p.Displays[0].Name);
+                    Press(p,"Preview"); Press(p,"LanguageSwitch");
+                    Check(p.Get<Button>("Preview").Content.ToString().StartsWith("停止") && !timer.Active,"switch during preview");
+                    Check(p.Get<TextBlock>("OutputLabel").Text.StartsWith("屏幕 ") && p.O.Device==p.Displays[0].Name,"display identity preserved");
+                    Press(p,"Preview");p.Choose(Target.Slide,"");
+                    Press(p,"Manual"); Press(p,"More"); Press(p,"Pause");
+                    var remaining=timer.Remaining(Desktop.GetTickCount64());
+                    var total=timer.Total;
+                    Press(p,"LanguageSwitch");Capture(p,"active-en");
+                    Check(Gap(p.Get<TextBlock>("Foot"),p.Get<StackPanel>("Live"))>=3,"English timer controls fit");
+                    Check(timer.Active && timer.Paused && remaining==timer.Remaining(Desktop.GetTickCount64()) &&
+                        timer.Total==total && total==630,"paused time and adjustment unchanged");
+                    Check(p.Get<Button>("Pause").Content.ToString()=="Resume" && p.Get<TextBlock>("State").Text.StartsWith("Paused"),"English paused controls");
+                    Press(p,"Preview");Press(p,"LanguageSwitch");
+                    Check(timer.Hidden && timer.Paused && p.Get<Button>("Preview").Content.ToString()=="显示浮窗","hidden timer preserved");
+                    Press(p,"Preview");Press(p,"Pause");
+                    for(int i=0;i<5;i++) Press(p,"LanguageSwitch");
+                    Pump(100);p.Poll();
+                    Check(!timer.Hidden && !timer.Paused && timer.Remaining(Desktop.GetTickCount64())<remaining && timer.Total==total,"running timer advances");
+                    Check(presets.Children.Count==6 && anchors.Children.Count==9 && p.O.Duration==600,"no duplicate controls");
+                    ((Button)presets.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Check(p.O.Duration==180 && timer.Total==total,"duration changes still staged");
+                    Press(p,"Reset");Check(timer.Total==180,"next speaker uses staged duration");
+                    Press(p,"Stop");
+                    p.Get<TextBox>("Minutes").Text="599";p.Get<TextBox>("Seconds").Text="59";p.Commit();
+                    Press(p,"Manual");Press(p,"Pause");Press(p,"Preview");Capture(p,"long-en");
+                    Check(timer.Total==35999 && Gap(p.Get<TextBlock>("VersionLabel"),p.Get<Border>("StateBg"))>=8,
+                        "long hidden English timer fits header");
+                    Press(p,"Stop");
+                    p.Get<TextBox>("Minutes").Text="0";p.Get<TextBox>("Seconds").Text="0";p.Commit();
+                    Check(p.Get<TextBlock>("Foot").Text.Contains("Time adjusted"),"English notice");
+                    Press(p,"LanguageSwitch");
+                    Check(p.Get<TextBlock>("Foot").Text.Contains("已调整"),"existing notice translated");
+                    p.Window.Close();
+                }
+
+                // Use a real tray and a disposable preference file, never the user's file.
+                using(var p=new Panel(path,false)) {
+                    p.Scan=()=>new List<Surface>();p.Run();
+                    Press(p,"LanguageSwitch");
+                    Check(p.TrayText.StartsWith("TalkTimer") && p.TrayItem(0)=="Open control panel" &&
+                        p.TrayItem(2)=="Start manually" && p.TrayItem(9)=="Quit TalkTimer","English tray");
+                    Press(p,"Standby");
+                    Check(Options.Read(path).English && !p.Window.IsVisible,"language saved on hide");
+                    p.Window.Close();
+                }
+                using(var p=new Panel(path,false)) {
+                    p.Scan=()=>new List<Surface>();p.Run();
+                    Check(p.O.English && p.Window.Title.StartsWith("TalkTimer") && !p.O.Keys && p.O.Duration==600,"language and preferences restored");
+                    Press(p,"Manual");Press(p,"Pause");
+                    Check(p.TrayItem(2)=="Resume" && p.TrayText.Contains("Pause"),"English paused tray");
+                    Press(p,"LanguageSwitch");
+                    Check(p.TrayItem(2)=="继续" && p.TrayText.StartsWith("讲时") && p.Session.Timer.Paused,"Chinese paused tray");
+                    p.Window.Close();
+                }
+                Check(!Options.Read(path).English && !Options.Read(path).Keys,"save on immediate close");
+            } finally {if(File.Exists(path)) File.Delete(path);}
+        }
         static void Versions()
         {
             string scope=@"Local\TalkTimer.Test."+Guid.NewGuid().ToString("N");
@@ -256,6 +362,7 @@ namespace TalkTimer
                 Group("Layered window stress",Endurance);
                 var app=new Application();app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
                 Group("WPF control panel",Interface);
+                Group("Chinese and English interface, timer and preferences",LanguageSwitch);
                 Group("WPS integration in WPF",WpsPanel);
                 Group("Live dispatcher, tray, hotkeys and automatic sessions",LoopTest);
                 app.Shutdown();

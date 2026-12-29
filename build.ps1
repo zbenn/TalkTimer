@@ -9,7 +9,7 @@ try {
     $compiler=Join-Path $fx 'csc.exe'
     $common=@('/nologo','/utf8output','/codepage:65001','/optimize+','/platform:anycpu',"/lib:$fx\WPF",
         '/r:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,System.Xaml.dll,System.Drawing.dll,System.Windows.Forms.dll,System.Xml.dll,System.Core.dll',
-        '/win32manifest:src\app.manifest','src\Core.cs','src\Windows.cs','src\RunningShows.cs','src\Wps.cs','src\Badge.cs')
+        '/win32manifest:src\app.manifest','src\Core.cs','src\UiText.cs','src\Windows.cs','src\RunningShows.cs','src\Wps.cs','src\Badge.cs')
     & $compiler /target:exe /out:work\Icons.exe @common tests\Icons.cs
     if ($LASTEXITCODE) {throw 'Icon tool build failed'}
     & .\work\Icons.exe

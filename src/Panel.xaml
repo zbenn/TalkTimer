@@ -1,6 +1,6 @@
 ﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="讲时 · PPT 倒计时" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="13"
+        Title="{Binding WindowTitle}" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="13"
         Foreground="#18333C" Background="#F2F5F6" Width="862" Height="648"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen" WindowStyle="None"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
@@ -124,24 +124,33 @@
         <Grid x:Name="TitleBar" Margin="24,0,14,0" Background="Transparent">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Image x:Name="Logo" Width="38" Height="38" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
-            <TextBlock Text="讲时" FontSize="21" FontWeight="Bold" Margin="11,0,0,0"/>
+            <TextBlock Text="{Binding Brand}" FontSize="21" FontWeight="Bold" Margin="11,0,0,0"/>
             <Border Width="1" Height="17" Background="#C7D3D7" Margin="14,0"/>
-            <TextBlock Text="PPT 倒计时" FontSize="14" Foreground="#546C74"/>
-            <TextBlock Text="1.1.2 测试版" FontSize="12" Margin="10,1,0,0" Foreground="#536E76"/>
+            <TextBlock Text="{Binding Subtitle}" FontSize="14" Foreground="#546C74"/>
+            <TextBlock x:Name="VersionLabel" Text="{Binding Version}" FontSize="12" Margin="10,1,0,0" Foreground="#536E76"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
             <Border x:Name="StateBg" CornerRadius="13" Padding="11,4" Background="#DDF2EB">
               <StackPanel Orientation="Horizontal">
                 <Ellipse x:Name="StateDot" Width="7" Height="7" Margin="0,0,7,0" Fill="#09896C"/>
-                <TextBlock x:Name="State" Text="等待放映" FontSize="12" Foreground="#086A59"/>
+                <TextBlock x:Name="State" FontSize="12" Foreground="#086A59"/>
               </StackPanel>
             </Border>
-            <Button x:Name="Help" Style="{StaticResource link}" Foreground="#536E76" Margin="15,0,12,0" Content="快捷键与帮助"/>
+            <Button x:Name="LanguageSwitch" Style="{StaticResource link}" Margin="13,0,0,0" Height="30" MinWidth="79"
+                    Padding="9,0" Background="White" BorderBrush="#C9DDDA" ToolTip="{Binding SwitchHint}"
+                    AutomationProperties.Name="{Binding SwitchLanguage}" AutomationProperties.HelpText="{Binding SwitchHint}">
+              <StackPanel Orientation="Horizontal">
+                <Path Stroke="#007862" StrokeThickness="1.1" VerticalAlignment="Center" Margin="0,0,6,0"
+                      Data="M 0.75,7.5 A 6.75,6.75 0 1 0 14.25,7.5 A 6.75,6.75 0 1 0 0.75,7.5 M 0.75,7.5 H 14.25 M 7.5,0.75 C 3.8,4 3.8,11 7.5,14.25 C 11.2,11 11.2,4 7.5,0.75"/>
+                <TextBlock Text="{Binding SwitchLanguage}" FontSize="12" FontWeight="SemiBold"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="Help" Style="{StaticResource link}" Foreground="#536E76" Margin="6,0,9,0" Content="{Binding Help}"/>
             <Border Width="1" Height="18" Background="#CFDADC" Margin="0,0,8,0"/>
-            <Button x:Name="Hide" Width="36" ToolTip="隐藏到系统托盘" Style="{StaticResource link}" AutomationProperties.Name="隐藏到系统托盘">
+            <Button x:Name="Hide" Width="36" ToolTip="{Binding Minimize}" Style="{StaticResource link}" AutomationProperties.Name="{Binding Minimize}">
               <Path Stroke="#4F6771" StrokeThickness="1.35" Data="M0,5 L12,5"/>
             </Button>
-            <Button x:Name="Quit" Width="36" ToolTip="退出讲时并关闭浮窗" Style="{StaticResource link}" AutomationProperties.Name="退出">
+            <Button x:Name="Quit" Width="36" ToolTip="{Binding QuitHint}" Style="{StaticResource link}" AutomationProperties.Name="{Binding Quit}">
               <Path Stroke="#4F6771" StrokeThickness="1.35" Data="M0,0 L11,11 M0,11 L11,0"/>
             </Button>
           </StackPanel>
@@ -151,43 +160,43 @@
           <Border Style="{StaticResource card}">
             <StackPanel>
               <Grid Height="28">
-                <TextBlock Style="{StaticResource label}" Text="汇报时长"/>
-                <TextBlock x:Name="DurationHint" HorizontalAlignment="Right" Foreground="{StaticResource muted}" FontSize="12" Text="点击数字可编辑"/>
+                <TextBlock Style="{StaticResource label}" Text="{Binding Duration}"/>
+                <TextBlock x:Name="DurationHint" HorizontalAlignment="Right" Foreground="{StaticResource muted}" FontSize="12"/>
               </Grid>
               <Grid Margin="0,11,0,13" Height="74">
                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="30"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <TextBox x:Name="Minutes" Width="Auto" Height="74" MaxLength="3" Text="10" FontSize="40" Padding="0" ToolTip="分钟，0 至 599" AutomationProperties.Name="分钟"/>
-                <TextBlock HorizontalAlignment="Right" Margin="0,0,12,15" Text="分" VerticalAlignment="Bottom" Foreground="{StaticResource muted}"/>
+                <TextBox x:Name="Minutes" Width="Auto" Height="74" MaxLength="3" Text="10" FontSize="40" Padding="0" ToolTip="{Binding MinutesHint}" AutomationProperties.Name="{Binding Minutes}"/>
+                <TextBlock x:Name="MinuteUnit" HorizontalAlignment="Right" Margin="0,0,7,15" FontSize="12" Text="{Binding MinuteUnit}" VerticalAlignment="Bottom" Foreground="{StaticResource muted}"/>
                 <TextBlock Grid.Column="1" Text=":" FontFamily="Segoe UI Semibold" FontSize="30" HorizontalAlignment="Center" Margin="0,-6,0,0"/>
-                <TextBox x:Name="Seconds" Grid.Column="2" Width="Auto" Height="74" MaxLength="2" Text="00" FontSize="40" ToolTip="秒，0 至 59" AutomationProperties.Name="秒"/>
-                <TextBlock Grid.Column="2" HorizontalAlignment="Right" Margin="0,0,12,15" Text="秒" VerticalAlignment="Bottom" Foreground="{StaticResource muted}"/>
+                <TextBox x:Name="Seconds" Grid.Column="2" Width="Auto" Height="74" MaxLength="2" Text="00" FontSize="40" ToolTip="{Binding SecondsHint}" AutomationProperties.Name="{Binding Seconds}"/>
+                <TextBlock Grid.Column="2" HorizontalAlignment="Right" Margin="0,0,12,15" Text="{Binding SecondUnit}" VerticalAlignment="Bottom" Foreground="{StaticResource muted}"/>
               </Grid>
               <UniformGrid x:Name="Presets" Rows="1" Columns="6" Margin="-3,0"/>
               <Border Style="{StaticResource sep}"/>
               <Grid Height="27">
-                <TextBlock Style="{StaticResource label}" Text="分段提醒"/>
-                <CheckBox x:Name="Overtime" Content="到时显示超时" HorizontalAlignment="Right" FontSize="12"/>
+                <TextBlock Style="{StaticResource label}" Text="{Binding Alerts}"/>
+                <CheckBox x:Name="Overtime" Content="{Binding Overtime}" HorizontalAlignment="Right" FontSize="12"/>
               </Grid>
               <Grid Margin="0,12,0,0">
                 <StackPanel Orientation="Horizontal">
                   <Ellipse Fill="#E8A236" Width="8" Height="8" Margin="0,0,7,0"/>
-                  <TextBlock Text="剩余" Margin="0,0,8,0"/>
-                  <TextBox x:Name="Alert" MaxLength="4" ToolTip="提前提醒，0 至 1800 秒" AutomationProperties.Name="提前提醒秒数"/>
-                  <TextBlock Text="秒" Margin="6,0,0,0"/>
+                  <TextBlock Text="{Binding Remaining}" Margin="0,0,8,0"/>
+                  <TextBox x:Name="Alert" MaxLength="4" ToolTip="{Binding AlertHint}" AutomationProperties.Name="{Binding Alert}"/>
+                  <TextBlock Text="{Binding AlertUnit}" Margin="6,0,0,0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                   <Ellipse Fill="#E45C6C" Width="8" Height="8" Margin="0,0,7,0"/>
-                  <TextBlock Text="剩余" Margin="0,0,8,0"/>
-                  <TextBox x:Name="Urgent" MaxLength="4" ToolTip="最后提醒，设为 0 可关闭" AutomationProperties.Name="最后提醒秒数"/>
-                  <TextBlock Text="秒" Margin="6,0,0,0"/>
+                  <TextBlock Text="{Binding Remaining}" Margin="0,0,8,0"/>
+                  <TextBox x:Name="Urgent" MaxLength="4" ToolTip="{Binding UrgentHint}" AutomationProperties.Name="{Binding Urgent}"/>
+                  <TextBlock Text="{Binding AlertUnit}" Margin="6,0,0,0"/>
                 </StackPanel>
               </Grid>
               <Border Style="{StaticResource sep}" Margin="0,20,0,15"/>
               <Grid Height="26">
-                <TextBlock Text="显示范围" Style="{StaticResource label}"/>
-                <Button x:Name="Inspect" Style="{StaticResource link}" HorizontalAlignment="Right" Height="26" Padding="4,0" ToolTip="查看实时屏幕和放映状态"><TextBlock x:Name="ScreenCount" FontSize="12"/></Button>
+                <TextBlock Text="{Binding Display}" Style="{StaticResource label}"/>
+                <Button x:Name="Inspect" Style="{StaticResource link}" HorizontalAlignment="Right" Height="26" Padding="4,0" ToolTip="{Binding InspectHint}"><TextBlock x:Name="ScreenCount" FontSize="12"/></Button>
               </Grid>
-              <Button x:Name="Output" Margin="0,10,0,10" Height="40" Background="#F4F7F8" BorderBrush="#E5ECEE">
+              <Button x:Name="Output" AutomationProperties.Name="{Binding Text, ElementName=OutputLabel}" Margin="0,10,0,10" Height="40" Background="#F4F7F8" BorderBrush="#E5ECEE">
                 <Grid Width="292">
                   <Path Stroke="#41616A" StrokeThickness="1.3" VerticalAlignment="Center" HorizontalAlignment="Left" Data="M0,0 L16,0 16,11 0,11 Z M8,11 L8,15 M4,15 L12,15"/>
                   <TextBlock x:Name="OutputLabel" Margin="27,0,20,0" FontSize="13" TextTrimming="CharacterEllipsis"/>
@@ -200,9 +209,11 @@
           <Border Grid.Column="2" Style="{StaticResource card}">
             <StackPanel>
               <Grid Height="28">
-                <TextBlock Style="{StaticResource label}" Text="浮窗预览"/>
-                <TextBlock Text="拖动调整位置" Margin="75,0,0,0" FontSize="12" Foreground="{StaticResource muted}"/>
-                <Button x:Name="Preview" HorizontalAlignment="Right" Style="{StaticResource link}" Content="实屏试显 5 秒" Height="28" FontSize="12"/>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Style="{StaticResource label}" Text="{Binding PreviewTitle}"/>
+                  <TextBlock Text="{Binding Drag}" Margin="14,0,0,0" FontSize="12" Foreground="{StaticResource muted}"/>
+                </StackPanel>
+                <Button x:Name="Preview" HorizontalAlignment="Right" Style="{StaticResource link}" Height="28" FontSize="12"/>
               </Grid>
               <Grid Height="211" Margin="0,11,0,16">
                 <Border CornerRadius="9" Background="#EAF1F1" ClipToBounds="True">
@@ -215,21 +226,21 @@
                       <Ellipse Fill="#3DA08F" Width="207" Height="207" Canvas.Left="296" Canvas.Top="119"/>
                       <Ellipse Fill="#166F66" Width="180" Height="180" Canvas.Left="330" Canvas.Top="161"/>
                       <Rectangle Fill="#12816B" Width="26" Height="3" Canvas.Left="29" Canvas.Top="68"/>
-                      <TextBlock Text="年度工作汇报" FontSize="20" FontWeight="Bold" Foreground="#1C3944" Canvas.Left="28" Canvas.Top="82"/>
-                      <TextBlock Text="ANNUAL  REPORT" FontFamily="Segoe UI Semibold" FontSize="9" Foreground="#527078" Canvas.Left="29" Canvas.Top="117"/>
+                      <TextBlock Text="{Binding SampleTitle}" FontSize="20" FontWeight="Bold" Foreground="#1C3944" Canvas.Left="28" Canvas.Top="82"/>
+                      <TextBlock Text="{Binding SampleSubtitle}" FontFamily="Segoe UI Semibold" FontSize="9" Foreground="#527078" Canvas.Left="29" Canvas.Top="117"/>
                       <TextBlock Text="01  /  12" FontFamily="Segoe UI Semibold" FontSize="9" Foreground="#527078" Canvas.Left="29" Canvas.Top="183"/>
                     </Canvas>
                   </Grid>
                 </Border>
-                <Canvas x:Name="Stage" Cursor="Hand" Background="Transparent" ClipToBounds="True" ToolTip="点击或拖动，可将倒计时放在任意位置">
+                <Canvas x:Name="Stage" Cursor="Hand" Background="Transparent" ClipToBounds="True" ToolTip="{Binding StageHint}">
                   <Image x:Name="Sample" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False"/>
                 </Canvas>
               </Grid>
               <Grid Height="78">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="233"/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <StackPanel>
-                  <TextBlock Height="34" Text="大小" Padding="0,8,0,0"/>
-                  <TextBlock Height="34" Text="样式" Padding="0,8,0,0" Margin="0,10,0,0"/>
+                  <TextBlock Height="34" Text="{Binding Size}" Padding="0,8,0,0"/>
+                  <TextBlock Height="34" Text="{Binding Style}" Padding="0,8,0,0" Margin="0,10,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1">
                   <UniformGrid x:Name="Sizes" Rows="1" Columns="4" Margin="-2,0"/>
@@ -241,8 +252,8 @@
               </Grid>
               <Border Style="{StaticResource sep}" Margin="0,19,0,13"/>
               <Grid Height="35">
-                <TextBlock Text="不透明度"/>
-                <Slider x:Name="Opacity" Margin="72,0,55,0" Minimum="40" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" Foreground="#007862">
+                <TextBlock Text="{Binding Opacity}"/>
+                <Slider x:Name="Opacity" AutomationProperties.Name="{Binding Opacity}" Margin="72,0,55,0" Minimum="40" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" Foreground="#007862">
                   <Slider.Template>
                     <ControlTemplate TargetType="Slider">
                       <Track x:Name="PART_Track" Height="20">
@@ -260,36 +271,36 @@
         </Grid>
         <Grid Grid.Row="2" Margin="25,0">
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" Width="356">
-            <CheckBox x:Name="Auto" Content="跟随 PowerPoint / WPS 自动计时" FontSize="14" FontWeight="SemiBold"/>
-            <TextBlock x:Name="Foot" Margin="0,7,0,0" Text="支持全屏和窗口放映。放映时自动开始，退出后自动重置。" FontSize="12" Foreground="{StaticResource muted}" TextTrimming="CharacterEllipsis"/>
+            <CheckBox x:Name="Auto" Content="{Binding Auto}" FontSize="14" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Foot" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="17" MaxHeight="35" FontSize="12" Foreground="{StaticResource muted}" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
           <StackPanel x:Name="Ready" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-            <Button x:Name="Manual" Content="手动开始" Height="40" MinWidth="100" Background="White" BorderBrush="#D6E1E3" Margin="0,0,10,0"/>
-            <Button x:Name="Standby" Content="隐藏到托盘" Style="{StaticResource action}" MinWidth="126"/>
+            <Button x:Name="Manual" Content="{Binding Manual}" Height="40" MinWidth="100" Background="White" BorderBrush="#D6E1E3" Margin="0,0,10,0"/>
+            <Button x:Name="Standby" Style="{StaticResource action}" MinWidth="126"/>
           </StackPanel>
           <StackPanel x:Name="Live" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Visibility="Collapsed">
-            <Button x:Name="Stop" Content="结束" Foreground="#AF3542" Background="Transparent" Height="40" Margin="0,0,4,0"/>
-            <Button x:Name="Less" Content="−30 秒" Background="White" Height="40" Margin="0,0,6,0"/>
-            <Button x:Name="More" Content="+30 秒" Background="White" Height="40" Margin="0,0,6,0"/>
-            <Button x:Name="Reset" Content="下一位" ToolTip="按左侧时长重新计时" Background="White" Height="40" Margin="0,0,6,0"/>
-            <Button x:Name="Pause" Content="暂停" Style="{StaticResource action}" MinWidth="78"/>
+            <Button x:Name="Stop" Content="{Binding Stop}" Foreground="#AF3542" Background="Transparent" Height="40" Margin="0,0,4,0"/>
+            <Button x:Name="Less" Content="{Binding Less}" Background="White" Height="40" Margin="0,0,6,0"/>
+            <Button x:Name="More" Content="{Binding More}" Background="White" Height="40" Margin="0,0,6,0"/>
+            <Button x:Name="Reset" Padding="8,0" Content="{Binding Reset}" ToolTip="{Binding ResetHint}" Background="White" Height="40" Margin="0,0,6,0"/>
+            <Button x:Name="Pause" Padding="9,0" Style="{StaticResource action}" MinWidth="78"/>
           </StackPanel>
         </Grid>
         <Grid x:Name="Diagnostics" Grid.RowSpan="3" Background="#60152932" Visibility="Collapsed">
           <Border Style="{StaticResource card}" Width="494" VerticalAlignment="Center" Padding="28,24">
             <StackPanel>
-              <TextBlock Text="屏幕检测" FontSize="19" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding ScanTitle}" FontSize="19" FontWeight="SemiBold"/>
               <TextBlock x:Name="ScanStatus" Foreground="{StaticResource muted}" TextWrapping="Wrap" LineHeight="21" Margin="0,9,0,17"/>
               <ScrollViewer MaxHeight="306" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="ScreenList"/>
               </ScrollViewer>
-              <TextBlock Margin="0,12,0,18" Foreground="{StaticResource muted}" LineHeight="21" TextWrapping="Wrap" Text="连接投影或切换显示模式后，建议试显一次。屏幕编号由 Windows 分配，可能随设备切换而改变。"/>
+              <TextBlock Margin="0,12,0,18" Foreground="{StaticResource muted}" LineHeight="21" TextWrapping="Wrap" Text="{Binding ScanHint}"/>
               <Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                  <Button x:Name="ScanAgain" Content="重新检测"/>
-                  <Button x:Name="CopyWps" Content="复制 WPS 检测结果" Margin="6,0,0,0" Foreground="#007862" ToolTip="仅复制窗口类型、尺寸和放映识别结果，不含文件名或课件内容。"/>
+                  <Button x:Name="ScanAgain" Content="{Binding Rescan}"/>
+                  <Button x:Name="CopyWps" Margin="6,0,0,0" Foreground="#007862" ToolTip="{Binding CopyHint}"/>
                 </StackPanel>
-                <Button x:Name="ScanClose" Style="{StaticResource action}" Content="完成" HorizontalAlignment="Right"/>
+                <Button x:Name="ScanClose" Style="{StaticResource action}" Content="{Binding Done}" HorizontalAlignment="Right"/>
               </Grid>
             </StackPanel>
           </Border>
@@ -298,15 +309,15 @@
           <Border Style="{StaticResource card}" Width="458" VerticalAlignment="Center" Padding="28,23">
             <StackPanel>
               <Grid Height="38">
-                <TextBlock Text="放映控制" FontSize="19" FontWeight="SemiBold"/>
-                <CheckBox x:Name="Keys" Content="启用全局快捷键" HorizontalAlignment="Right"/>
+                <TextBlock Text="{Binding GuideTitle}" FontSize="19" FontWeight="SemiBold"/>
+                <CheckBox x:Name="Keys" Content="{Binding EnableKeys}" HorizontalAlignment="Right"/>
               </Grid>
-              <TextBlock Text="在放映中直接使用，不影响方向键、翻页笔和鼠标点击。" Foreground="{StaticResource muted}" Margin="0,7,0,15"/>
+              <TextBlock Text="{Binding KeysHint}" TextWrapping="Wrap" Foreground="{StaticResource muted}" Margin="0,7,0,15"/>
               <StackPanel x:Name="Shortcuts"/>
               <Border Style="{StaticResource sep}"/>
-              <TextBlock TextWrapping="Wrap" LineHeight="23" Text="窗口放映和阅读视图需要演示软件确认放映状态。若未启动计时，请改用全屏放映。仅演讲者模式需要扩展屏和 PowerPoint 演讲者视图。共享单个窗口时，浮窗可能无法被捕获。"/>
-              <TextBlock TextWrapping="Wrap" LineHeight="23" Margin="0,10,0,16" Text="单击系统托盘图标打开面板，右键可调整计时。手动开始也可用于其他软件，未检测到放映时默认显示在主屏。" Foreground="{StaticResource muted}"/>
-              <Button x:Name="GuideClose" Content="知道了" Style="{StaticResource action}" HorizontalAlignment="Right"/>
+              <TextBlock TextWrapping="Wrap" LineHeight="23" Text="{Binding DisplayGuide}"/>
+              <TextBlock TextWrapping="Wrap" LineHeight="23" Margin="0,10,0,16" Text="{Binding TrayGuide}" Foreground="{StaticResource muted}"/>
+              <Button x:Name="GuideClose" Content="{Binding GuideClose}" Style="{StaticResource action}" HorizontalAlignment="Right"/>
             </StackPanel>
           </Border>
         </Grid>

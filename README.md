@@ -2,24 +2,42 @@
 
 一个 Windows 桌面倒计时，适合课堂汇报、答辩和多人演讲。**同一个 `TalkTimer.exe` 可跟随 Microsoft PowerPoint 和 WPS 演示放映。** 两款软件共用一个自动计时开关，换软件时无需切换程序。也可以独立手动计时。
 
-**[TalkTimer.exe](portable/TalkTimer.exe)**　·　[操作说明](使用说明.txt)　·　[全屏样例](examples/放映测试.pptx)　·　[窗口样例](examples/窗口放映测试.pptx)　·　[测试记录](测试记录.md)
+**[TalkTimer.exe](portable/TalkTimer.exe)**　·　[English quick start](#english-quick-start)　·　[操作说明](使用说明.txt)　·　[全屏样例](examples/放映测试.pptx)　·　[窗口样例](examples/窗口放映测试.pptx)　·　[测试记录](测试记录.md)
+
+**中英文切换**　点面板右上角的 **English** 切换到英文，点 **中文** 切回。讲时会记住上次选择，正在计时、暂停或暂隐浮窗时都可以切换。
 
 ![讲时主界面，左侧设置时长、分段提醒与显示范围，右侧预览浮窗，底部为统一自动计时开关](docs/main.png)
 
 ## 第一次使用
 
-1. 在 Windows 10 或 11 上运行 `portable/TalkTimer.exe`，需要 .NET Framework 4.8。确认面板左上角显示 **1.1.2 测试版**。
+1. 在 Windows 10 或 11 上运行 `portable/TalkTimer.exe`，需要 .NET Framework 4.8。确认面板左上角显示 **1.1.3 测试版**。
 2. 设定每位发言人的时长。第一次测试建议选 **放映画面（观众可见）**，先点 **实屏试显 5 秒** 确认位置。
 3. 保持 **跟随 PowerPoint / WPS 自动计时** 开启，点击 **隐藏到托盘**。
 4. 在桌面版 PowerPoint 或 WPS 演示中开始放映。讲时会自动计时，翻页时继续计时，退出放映后自动重置。多人共用同一份文稿时，可点击 **下一位** 重新计时。
 
 默认剩余 60 秒变黄，15 秒变红。到时可继续显示超时时长，演示不会被强制中止。单击任务栏托盘中的时钟图标可重新打开控制面板。
 
+## English quick start
+
+1. Run [TalkTimer.exe](portable/TalkTimer.exe) on Windows 10 or 11 with .NET Framework 4.8. Click **English** in the top right. TalkTimer remembers your choice. Click **中文** to switch back.
+2. Set the talk duration. Choose **Slide show (visible to audience)** and click **Preview for 5s** to check the position. The audience can see the timer on the slide show display.
+3. Leave **Auto-start with PowerPoint / WPS** on and click **Hide to tray**. Press **F5** in PowerPoint or WPS Presentation to start the show. Press **Esc** to exit and reset the timer.
+4. Click the tray icon to reopen the panel. Use **Next speaker** to restart the countdown during a talk. You can change languages without interrupting the timer.
+
+If an older version is running, finish the current talk, close the old panel with **×**, then confirm the version switch. The portable build is unsigned. Keep your Windows security settings in place if it is blocked.
+
+<details>
+<summary>View the English control panel</summary>
+
+![TalkTimer in English with the language button in the top right](docs/main-en.png)
+
+</details>
+
 ## 版本与兼容性
 
 **从旧版升级时**，如果看到版本切换提示，请在原面板右上角点 **×** 退出旧版，再点提示中的 **确定**。若正在计时，可点 **取消** 保留当前计时。再次打开相同版本会唤回现有面板。1.0.0 仅支持 PowerPoint。
 
-**1.1.2 支持 PowerPoint 受保护视图下的全屏放映和读取视图。** 保留受保护视图，直接按 F5、Shift + F5 或点状态栏的书本图标即可，无需点击「启用编辑」。仅打开文稿时，讲时保持待机。
+**自 1.1.2 起，讲时支持 PowerPoint 受保护视图下的全屏放映和读取视图。** 保留受保护视图，直接按 F5、Shift + F5 或点状态栏的书本图标即可，无需点击「启用编辑」。仅打开文稿时，讲时保持待机。
 
 受保护视图已在 Windows 11 单屏环境用 Microsoft PowerPoint 16.0.20625.20254 实测。此前 1.1.1 还实测了同一版本的 PowerPoint 普通放映和 WPS Office 12.1.0.30321。仓库中的 EXE 未签名。若设备的安全策略阻止运行，请保留现有保护设置。
 
@@ -62,6 +80,7 @@ Set-Location TalkTimer
 | [src/RunningShows.cs](src/RunningShows.cs) | 分别向已运行的 PowerPoint、WPS 异步查询放映状态 |
 | [src/App.cs](src/App.cs) | 单实例启动、托盘唤回与版本切换提示 |
 | [src/Core.cs](src/Core.cs) | 计时、换场、显示范围和屏幕坐标 |
+| [src/UiText.cs](src/UiText.cs) | 中英文界面文案、状态提示和菜单 |
 | [src/Panel.xaml](src/Panel.xaml) 和 [src/Panel.cs](src/Panel.cs) | 控制面板、托盘、快捷键和自动检测 |
 | [src/Badge.cs](src/Badge.cs) | 透明浮窗、图标和绘制 |
 | [tests/](tests/) | 自动回归、原生窗口、WPS 场景和 PowerPoint 联调 |

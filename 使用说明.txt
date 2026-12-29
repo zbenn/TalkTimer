@@ -1,10 +1,17 @@
-﻿讲时  ·  PPT 倒计时                           1.1.2  测试版
+﻿讲时  ·  PPT 倒计时                           1.1.3  测试版
 
 适用于 Windows 10 / 11，需 .NET Framework 4.8。支持桌面版 PowerPoint 和 WPS 演示的全屏、窗口放映和阅读视图。
 程序是独立浮窗，双击 TalkTimer.exe 即可使用。无需加载宏、安装 Office 加载项或更改演示文稿。
-请用普通权限运行。打开后确认左上角显示「1.1.2 测试版」。1.0.0 仅支持 PowerPoint。
+请用普通权限运行。打开后确认左上角显示「1.1.3 测试版」。1.0.0 仅支持 PowerPoint。
 若出现版本切换提示，先点原面板右上角的 × 退出旧版，再点「确定」。正在计时时可点「取消」。
 同一个 EXE 支持 PowerPoint 和 WPS，切换软件时不用切换计时器。测试版尚未签名，若设备阻止启动，请保留原安全设置。
+
+切换语言 / Language
+
+  点面板右上角带地球图标的「English」即可使用英文，点「中文」切回。关闭后再次打开仍会使用上次的语言。
+  切换时计时继续，暂停、浮窗暂隐和显示范围保持不变。托盘菜单、快捷键帮助和屏幕检测同步切换。
+  Click English at the top right. Click 中文 to switch back. TalkTimer remembers your choice.
+  To reopen the panel during a slide show, click the clock icon in the system tray.
 
 第一次使用
 
